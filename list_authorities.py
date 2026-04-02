@@ -25,12 +25,10 @@ def fetch_authorities() -> list[dict]:
     resp.raise_for_status()
     data = resp.json()
 
-    # The API wraps the list under the key 'authorities'
-    authorities = data.get("authorities", data)
-    if isinstance(authorities, dict):
-        # Some versions return {"authorities": {"authority": [...]}}
-        authorities = authorities.get("authority", [])
-    return authorities
+    # The API wraps the list under 'WebLocalAuthorityAPI'
+    authorities = data.get("WebLocalAuthorityAPI", [])
+    # Skip the catch-all "All" entry (id = -1)
+    return [a for a in authorities if str(a.get("LocalAuthorityId", "")) != "-1"]
 
 
 def print_table(authorities: list[dict]) -> None:

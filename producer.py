@@ -84,14 +84,12 @@ def get_rating(est: dict) -> str:
 
 def fetch_authorities() -> list[dict]:
     """Fetch all local authorities from the FSA API."""
-    url = f"{config.FSA_BASE_URL}/authorities/en-gb/json"
-    resp = requests.get(url, timeout=15)
+    url = f"{config.FSA_BASE_URL}/Authorities"
+    resp = requests.get(url, headers={"x-api-version": "2"}, timeout=15)
     resp.raise_for_status()
     data = resp.json()
-    auths = data.get("authorities", data)
-    if isinstance(auths, dict):
-        auths = auths.get("authority", [])
-    return auths
+    auths = data.get("authorities", [])
+    return [a for a in auths if str(a.get("LocalAuthorityId", "")) != "-1"]
 
 
 def filter_authorities(all_auths: list[dict], targets: list[str] | None) -> list[dict]:
@@ -107,16 +105,18 @@ def filter_authorities(all_auths: list[dict], targets: list[str] | None) -> list
 
 
 def fetch_establishments_page(la_id: int, page: int) -> dict:
-    """Fetch one page of establishments for a local authority."""
-    url = (
-        f"{config.FSA_BASE_URL}/establishments"
-        f"?localAuthorityId={la_id}"
-        f"&pageNumber={page}"
-        f"&pageSize={config.PAGE_SIZE}"
-        f"&sortOptionKey=ratingKeyword"
-        f"&format=json"
+    """Fetch one page of establishments for a local authority (v2 API)."""
+    url = f"{config.FSA_BASE_URL}/Establishments"
+    resp = requests.get(
+        url,
+        params={
+            "localAuthorityId": la_id,
+            "pageNumber": page,
+            "pageSize": config.PAGE_SIZE,
+        },
+        headers={"x-api-version": "2"},
+        timeout=20,
     )
-    resp = requests.get(url, timeout=20)
     resp.raise_for_status()
     return resp.json()
 
@@ -175,7 +175,7 @@ def run(target_ids: list[int] | None = None, all_authorities: bool = False) -> N
     if target_ids:
         authorities = [
             a for a in all_auths
-            if int(a.get("LocalAuthorityId", a.get("localAuthorityId", -1))) in target_ids
+            if int(a.get("LocalAuthorityId", a.get("localAuthorityId", a.get("localAuthorityId", -1)))) in target_ids
         ]
     elif all_authorities:
         authorities = all_auths
@@ -186,6 +186,9 @@ def run(target_ids: list[int] | None = None, all_authorities: bool = False) -> N
         print("ERROR: no matching authorities found.", file=sys.stderr)
         sys.exit(1)
 
+    # Build authority dicts directly from IDs to avoid API format issues
+    if target_ids and not authorities:
+        authorities = [{"LocalAuthorityId": i, "Name": str(i), "Country": "", "SchemeType": "1"} for i in target_ids]
     print(f"[producer] Processing {len(authorities)} local authorities …\n")
 
     total_sent = 0

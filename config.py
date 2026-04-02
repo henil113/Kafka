@@ -9,7 +9,7 @@ NUM_PARTITIONS          = 4        # one per UK country keeps messages balanced
 REPLICATION_FACTOR      = 1        # single-broker dev setup
 
 # ── FSA API (v1) ──────────────────────────────────────────────────────
-FSA_BASE_URL  = "https://api1-ratings.food.gov.uk"
+FSA_BASE_URL  = "https://api.ratings.food.gov.uk"
 PAGE_SIZE     = 100               # max establishments per API page
 REQUEST_DELAY = 0.3               # polite pause between pages (seconds)
 
